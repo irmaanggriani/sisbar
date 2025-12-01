@@ -13,7 +13,7 @@ class StockSController extends Controller
     {
         $this->middleware('auth');
         $this->middleware(function ($request, $next) {
-            if (auth()->user()->role != 'Staff Gudang') {
+            if (auth()->user()->role != 'Direktur') {
                 abort(403, 'Unauthorized');
             }
             return $next($request);

@@ -15,14 +15,14 @@ class ProductController extends Controller
         // Ambil data product_attributes beserta informasi nama produk
         $productAttributes = ProductAttribute::with('product')->get();
 
-        return view('admin.product.attribute.index', compact('productAttributes'));
+        return view('manajer.product.attribute.index', compact('productAttributes'));
     }
 
     public function create()
     {
         // Ambil semua produk untuk pilihan di form
         $products = Product::all();
-        return view('admin.product.attribute.create', compact('products'));
+        return view('manajer.product.attribute.create', compact('products'));
     }
 
     public function store(Request $request)
@@ -43,7 +43,7 @@ class ProductController extends Controller
             'color' => $request->color,
         ]);
 
-        return redirect()->route('admin.product.attribute.index')->with('success', 'Attribut produk berhasil ditambahkan');
+        return redirect()->route('manajer.product.attribute.index')->with('success', 'Attribut produk berhasil ditambahkan');
     }
 
     public function edit($id)
@@ -52,7 +52,7 @@ class ProductController extends Controller
         $attribute = ProductAttribute::findOrFail($id);
         $products = Product::all();
 
-        return view('admin.product.attribute.edit', compact('attribute', 'products'));
+        return view('manajer.product.attribute.edit', compact('attribute', 'products'));
     }
 
     public function update(Request $request, $id)
@@ -74,7 +74,7 @@ class ProductController extends Controller
             'color' => $request->color,
         ]);
 
-        return redirect()->route('admin.product.attribute.index')->with('success', 'Attribut produk berhasil diperbarui');
+        return redirect()->route('manajer.product.attribute.index')->with('success', 'Attribut produk berhasil diperbarui');
     }
 
     public function destroy($id)
@@ -83,6 +83,6 @@ class ProductController extends Controller
         $attribute = ProductAttribute::findOrFail($id);
         $attribute->delete();
 
-        return redirect()->route('admin.product.attribute.index')->with('success', 'Attribut produk berhasil dihapus');
+        return redirect()->route('manajer.product.attribute.index')->with('success', 'Attribut produk berhasil dihapus');
     }
 }

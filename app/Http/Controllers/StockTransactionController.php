@@ -5,59 +5,73 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\StockTransaction;
 use Illuminate\Http\Request;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class StockTransactionController extends Controller
 {
-    // Menampilkan halaman utama manajemen stok
+    // Halaman index stok
     public function index()
     {
-        // Ambil semua produk
-        $products = Product::all();
+        $products = Product::with('stockTransactions')->get();
 
-        // Ambil role user yang sedang login
         $role = auth()->user()->role;
-
-        // Array untuk menyimpan peringatan stok minimum
         $stockWarnings = [];
 
-        // Cek setiap produk apakah stok tercatat sudah mencapai atau kurang dari stok minimum
         foreach ($products as $product) {
-            if ($product->stock_recorded <= $product->stok_minimum) {
-                $stockWarnings[] = "Peringatan: Stok untuk produk '{$product->name}' telah mencapai atau di bawah batas minimum ({$product->stok_minimum}).";
+
+            $total_stock = $product->stockTransactions()
+                ->where('type', 'masuk')->sum('quantity')
+                -
+                $product->stockTransactions()
+                ->where('type', 'keluar')->sum('quantity');
+
+            if ($total_stock <= $product->stok_minimum) {
+                $stockWarnings[] =
+                    "Peringatan: Stok untuk produk '{$product->jenis_produk}' telah mencapai atau di bawah batas minimum ({$product->stok_minimum}).";
             }
         }
 
-        // Tampilkan halaman dengan data produk dan peringatan stok minimum
-        return view('admin.stock.index', compact('products', 'stockWarnings'));
+        return view('manajer.stock.index', compact('products', 'stockWarnings'));
     }
 
-
-    // Menampilkan riwayat transaksi barang masuk dan keluar
-    public function transactions()
+    // Riwayat transaksi
+    public function transactions(Request $request)
     {
-        // Ambil riwayat transaksi barang masuk dan keluar
-        $transactions = StockTransaction::with('product')->orderBy('created_at', 'desc')->get();
+        $type = $request->type;
+        $date = $request->date;
+        $month = $request->month;
 
-        return view('admin.stock.transactions', compact('transactions'));
+        $transactions = StockTransaction::with('product')
+            ->when($type, function ($q) use ($type) {
+                $q->where('type', $type);
+            })
+            ->when($date, function ($q) use ($date) {
+                $q->whereDate('date', $date);
+            })
+            ->when($month, function ($q) use ($month) {
+                // format month: 2025-11
+                [$year, $mon] = explode('-', $month);
+                $q->whereYear('date', $year)
+                    ->whereMonth('date', $mon);
+            })
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return view('manajer.stock.transactions', compact('transactions', 'type', 'date', 'month'));
     }
 
-    // Menampilkan halaman stock opname
+    // Halaman stock opname
     public function stockOpname()
     {
         $products = Product::all();
 
-        // Ambil transaksi stok masuk dengan status 'approved'
-        $stock_in_transactions = StockTransaction::where('type', 'Masuk')
-            ->where('status', 'diterima') // Hanya yang disetujui
-            ->get();
+        $stock_in_transactions = StockTransaction::where('type', 'masuk')->get();
+        $stock_out_transactions = StockTransaction::where('type', 'keluar')->get();
 
-        // Ambil transaksi stok keluar dengan status 'approved'
-        $stock_out_transactions = StockTransaction::where('type', 'Keluar')
-            ->where('status', 'dikeluarkan') // Hanya yang disetujui
-            ->get();
-
-        // Kirimkan data transaksi ke view
-        return view('admin.stock.stock_opname', compact('products', 'stock_in_transactions', 'stock_out_transactions'));
+        return view(
+            'manajer.stock.stock_opname',
+            compact('products', 'stock_in_transactions', 'stock_out_transactions')
+        );
     }
 
     public function storeStockOpname(Request $request)
@@ -69,19 +83,34 @@ class StockTransactionController extends Controller
             ]);
         }
 
-        return redirect()->route('admin.stock.index')->with('success', 'Stock opname berhasil disimpan.');
+        return redirect()->route('manajer.stock.index')
+            ->with('success', 'Stock opname berhasil disimpan.');
     }
 
-    // Menampilkan halaman pengaturan stok minimum
+    // Pengaturan stok minimum
     public function stokMinimum()
     {
-        // Ambil data produk untuk pengaturan stok minimum
         $products = Product::all();
-
-        return view('admin.stock.minimum_stock', compact('products'));
+        return view('manajer.stock.minimum_stock', compact('products'));
     }
 
-    // Menyimpan transaksi barang masuk
+    public function storeStockMinimum(Request $request)
+    {
+        $request->validate([
+            'products.*.stok_minimum' => 'required|integer|min:0',
+        ]);
+
+        foreach ($request->products as $productId => $values) {
+            $product = Product::findOrFail($productId);
+            $product->stok_minimum = $values['stok_minimum'];
+            $product->save();
+        }
+
+        return redirect()->route('manajer.stock.index')
+            ->with('success', 'Pengaturan stok minimum berhasil disimpan.');
+    }
+
+    // SIMPAN BARANG MASUK
     public function storeBarangMasuk(Request $request)
     {
         $request->validate([
@@ -90,24 +119,19 @@ class StockTransactionController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $product = Product::findOrFail($request->product_id);
-
-        // Simpan transaksi barang masuk
         StockTransaction::create([
             'product_id' => $request->product_id,
+            'type' => 'masuk',
             'quantity' => $request->quantity,
-            'transaction_type' => 'masuk',
             'notes' => $request->notes,
+            'date' => now()->toDateString(),
         ]);
 
-        // Tambahkan stok produk
-        $product->stock_recorded += $request->quantity;
-        $product->save();
-
-        return redirect()->route('admin.stock.transactions')->with('success', 'Transaksi barang masuk berhasil');
+        return redirect()->route('manajer.stock.transactions')
+            ->with('success', 'Transaksi barang masuk berhasil.');
     }
 
-    // Menyimpan transaksi barang keluar
+    // SIMPAN BARANG KELUAR
     public function storeBarangKeluar(Request $request)
     {
         $request->validate([
@@ -118,58 +142,60 @@ class StockTransactionController extends Controller
 
         $product = Product::findOrFail($request->product_id);
 
-        // Validasi jika stok tidak cukup untuk keluar
-        if ($product->stock_recorded < $request->quantity) {
-            return redirect()->back()->withErrors(['error' => 'Stok tidak mencukupi untuk barang keluar.']);
+        // Hitung stok berdasarkan transaksi
+        $current_stock =
+            $product->stockTransactions()->where('type', 'masuk')->sum('quantity')
+            -
+            $product->stockTransactions()->where('type', 'keluar')->sum('quantity');
+
+        if ($current_stock < $request->quantity) {
+            return back()->withErrors(['error' => 'Stok tidak mencukupi untuk barang keluar.']);
         }
 
-        // Simpan transaksi barang keluar
         StockTransaction::create([
             'product_id' => $request->product_id,
+            'type' => 'keluar',
             'quantity' => $request->quantity,
-            'transaction_type' => 'keluar',
             'notes' => $request->notes,
+            'date' => now()->toDateString(),
         ]);
 
-        // Kurangi stok produk
-        $product->stock_recorded -= $request->quantity;
-        $product->save();
-
-        return redirect()->route('admin.stock.transactions')->with('success', 'Transaksi barang keluar berhasil');
-    }
-
-    // Menyimpan data stock opname
-
-
-    // Menyimpan pengaturan stok minimum
-    public function storeStockMinimum(Request $request)
-    {
-        // Validasi data input
-        $request->validate([
-            'products.*.stok_minimum' => 'required|integer|min:0', // Validasi stok_minimum
-        ]);
-
-        // Mendapatkan data produk dan stok minimum
-        $data = $request->input('products');
-
-        // Loop untuk menyimpan stok minimum per produk
-        foreach ($data as $productId => $values) {
-            $product = Product::findOrFail($productId);
-            $product->stok_minimum = $values['stok_minimum'];
-            $product->save();
-        }
-
-        // Redirect ke halaman index dengan pesan sukses
-        return redirect()->route('admin.stock.index')->with('success', 'Pengaturan stok minimum berhasil disimpan.');
+        return redirect()->route('manajer.stock.transactions')
+            ->with('success', 'Transaksi barang keluar berhasil.');
     }
 
     public function checkStock(StockTransaction $transaction)
     {
-        // Mark the transaction as completed
         $transaction->update(['is_checked' => true]);
 
-        // Redirect back with a success message
         return redirect()->route('staffgudang.dashboard.index')
             ->with('success', 'Tugas berhasil diselesaikan.');
+    }
+
+    public function exportPdf(Request $request)
+    {
+        $query = StockTransaction::with('product');
+
+        // Filter
+        if ($request->type) {
+            $query->where('type', $request->type);
+        }
+
+        if ($request->date) {
+            $query->whereDate('date', $request->date);
+        }
+
+        if ($request->month) {
+            $query->whereMonth('date', substr($request->month, 5))
+                ->whereYear('date', substr($request->month, 0, 4));
+        }
+
+        $transactions = $query->get();
+
+        $pdf = PDF::loadView('manajer.report.pdf1', [
+            'transactions' => $transactions
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download('riwayat-transaksi.pdf');
     }
 }

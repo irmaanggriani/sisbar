@@ -16,22 +16,22 @@ class UserSeeder extends Seeder
         // Data pengguna dummy
         $users = [
             [
-                'name' => 'Admin',
-                'email' => 'admin@gmail.com',
+                'name' => 'Manajer',
+                'email' => 'manajer@gmail.com',
                 'password' => Hash::make('123456'), // Hashing password
-                'role' => 'Admin',
+                'role' => 'Manajer',
             ],
             [
-                'name' => 'Staff Gudang',
-                'email' => 'staffgudang@gmail.com',
+                'name' => 'Direktur',
+                'email' => 'direktur@gmail.com',
                 'password' => Hash::make('123456'),
-                'role' => 'Staff Gudang',
+                'role' => 'Direktur',
             ],
             [
-                'name' => 'Manajer Gudang',
-                'email' => 'manajergudang@gmail.com',
+                'name' => 'Karyawan',
+                'email' => 'karyawan@gmail.com',
                 'password' => Hash::make('123456'),
-                'role' => 'Manajer Gudang',
+                'role' => 'Karyawan',
             ],
         ];
 

@@ -44,12 +44,12 @@ class AuthController extends Controller
             $role = $user->role; // Misalkan 'role' adalah nama kolom yang menyimpan peran
 
             switch ($role) {
-                case 'Admin':
-                    return redirect()->route('admin.dashboard.index')->with('success', 'Selamat datang di halaman Admin.');
-                case 'Staff Gudang':
-                    return redirect()->route('staffgudang.dashboard.index')->with('success', 'Selamat datang di halaman Staff Gudang.');
-                case 'Manajer Gudang':
-                    return redirect()->route('manajergudang.dashboard.index')->with('success', 'Selamat datang di halaman Manajer Gudang.');
+                case 'Manajer':
+                    return redirect()->route('manajer.dashboard.index')->with('success', 'Selamat datang di halaman Admin.');
+                case 'Direktur':
+                    return redirect()->route('direktur.dashboard.index')->with('success', 'Selamat datang di halaman Staff Gudang.');
+                case 'Karyawan':
+                    return redirect()->route('karyawan.dashboard.index')->with('success', 'Selamat datang di halaman Manajer Gudang.');
                 default:
                     return redirect('/')->with('success', 'Selamat datang!'); // Redirect default jika peran tidak ditemukan
             }

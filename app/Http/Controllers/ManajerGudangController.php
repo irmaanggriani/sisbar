@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Models\Setting; 
+use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\Product;
 use App\Models\StockTransaction;
+use App\Models\Permintaan;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class ManajerGudangController extends Controller
 {
@@ -22,70 +24,105 @@ class ManajerGudangController extends Controller
     {
         // Ambil pengaturan aplikasi
         $settings = Setting::first();
-        
-        // Ambil data ringkasan stok barang
-        $stockLow = Product::where('stock_recorded', '<=', 10)->get(); // Menipis jika stok <= 5
+
+        // Hitung stok menipis berdasarkan transaksi
+        $stockLow = Product::withSum(
+            ['stockTransactions as total_in' => function ($q) {
+                $q->where('type', 'masuk');
+            }],
+            'quantity'
+        )
+            ->withSum(
+                ['stockTransactions as total_out' => function ($q) {
+                    $q->where('type', 'keluar');
+                }],
+                'quantity'
+            )
+            ->get()
+            ->map(function ($product) {
+                $product->actual_stock = ($product->total_in ?? 0) - ($product->total_out ?? 0);
+                return $product;
+            })
+            ->filter(function ($product) {
+                // Menipis jika stok <= 10 (atau ubah sesuai kebutuhan)
+                return $product->actual_stock <= 10;
+            });
+
+        // Barang masuk hari ini
         $productsInToday = stockTransaction::whereDate('created_at', today())
-            ->where('type', 'masuk') // Barang masuk
+            ->where('type', 'masuk')
             ->get();
+
+        // Barang keluar hari ini
         $productsOutToday = stockTransaction::whereDate('created_at', today())
-            ->where('type', 'keluar') // Barang keluar
+            ->where('type', 'keluar')
             ->get();
-        
-        return view('manajergudang.dashboard.index', compact('settings', 'stockLow', 'productsInToday', 'productsOutToday'));
+
+        return view('karyawan.dashboard.index', compact(
+            'settings',
+            'stockLow',
+            'productsInToday',
+            'productsOutToday'
+        ));
     }
 
     public function supplier()
     {
         $suppliers = Supplier::all(); // Ambil semua data supplier
-        return view('manajergudang.supplier.index', compact('suppliers'));
+        return view('karyawan.supplier.index', compact('suppliers'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function create($id)
     {
-        //
+        $product = Product::findOrFail($id);
+        return view('karyawan.permintaan.create', compact('product'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        //
+        $request->validate([
+            'produk_id' => 'required',
+            'jumlah' => 'required|integer|min:1',
+            'keperluan' => 'required'
+        ]);
+
+        Permintaan::create([
+            'user_id'     => auth()->id(),
+            'produk_id'   => $request->produk_id,
+            'jumlah'      => $request->jumlah,
+            'keperluan'   => $request->keperluan,
+            'status'      => 'menunggu',
+        ]);
+
+        return redirect()->route('karyawan.product.index')
+    ->with('success', 'Permintaan berhasil diajukan!');
+
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+        public function exportPdf(Request $request)
     {
-        //
-    }
+        $query = StockTransaction::with('product');
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
+        // Filter
+        if ($request->type) {
+            $query->where('type', $request->type);
+        }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
+        if ($request->date) {
+            $query->whereDate('date', $request->date);
+        }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+        if ($request->month) {
+            $query->whereMonth('date', substr($request->month, 5))
+                ->whereYear('date', substr($request->month, 0, 4));
+        }
+
+        $transactions = $query->get();
+
+        $pdf = PDF::loadView('manajer.report.pdf1', [
+            'transactions' => $transactions
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download('riwayat-transaksi.pdf');
     }
 }

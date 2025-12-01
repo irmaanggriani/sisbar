@@ -16,22 +16,22 @@ class StaffGudangController extends Controller
         return view('layouts.staffgudang');
     }
 
-    public function dashboard()
-    {
-        $settings = Setting::first();
+   //public function dashboard()
+   // {
+   //     $settings = Setting::first();
         
-        $incomingTasks = StockTransaction::with('product')
-            ->where('type', 'masuk')
-            ->where('is_checked', false)
-            ->get();
+   ///     $incomingTasks = StockTransaction::with('product')
+      //      ->where('type', 'masuk')
+      //      ->where('is_checked', false)
+      //      ->get();
 
-        $outgoingTasks = StockTransaction::with('product')
-            ->where('type', 'keluar')
-            ->where('is_checked', false)
-            ->get();
+      //  $outgoingTasks = StockTransaction::with('product')
+      //      ->where('type', 'keluar')
+       //     ->where('is_checked', false)
+       //     ->get();
 
-        return view('staffgudang.dashboard.index', compact('settings', 'incomingTasks', 'outgoingTasks'));
-    }
+     //   return view('staffgudang.dashboard.index', compact('settings', 'incomingTasks', 'outgoingTasks'));
+  //  }//
 
     public function utama()
     {
@@ -85,4 +85,6 @@ class StaffGudangController extends Controller
     {
         //
     }
+
+    
 }

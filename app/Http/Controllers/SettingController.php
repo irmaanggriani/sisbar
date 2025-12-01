@@ -12,7 +12,7 @@ class SettingController extends Controller
     {
         // Mengambil data pertama atau membuat instans baru jika tidak ada
         $settings = Setting::firstOrNew([]);
-        return view('admin.setting.index', compact('settings'));
+        return view('manajer.setting.index', compact('settings'));
     }
 
     public function update(Request $request)
@@ -41,6 +41,6 @@ class SettingController extends Controller
 
         $settings->save();
 
-        return redirect()->route('admin.setting.index')->with('success', 'Pengaturan berhasil diperbarui.');
+        return redirect()->route('manajer.setting.index')->with('success', 'Pengaturan berhasil diperbarui.');
     }
 }

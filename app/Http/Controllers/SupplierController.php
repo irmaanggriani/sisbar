@@ -11,12 +11,12 @@ class SupplierController extends Controller
     {
         $suppliers = Supplier::all();
 
-        return view('admin.supplier.index', compact('suppliers'));
+        return view('manajer.supplier.index', compact('suppliers'));
     }
 
     public function create()
     {
-        return view('admin.supplier.create');
+        return view('manajer.supplier.create');
     }
 
     public function store(Request $request)
@@ -34,7 +34,7 @@ class SupplierController extends Controller
 
     public function edit(Supplier $supplier)
     {
-        return view('admin.supplier.edit', compact('supplier'));
+        return view('manajer.supplier.edit', compact('supplier'));
     }
 
     public function update(Request $request, Supplier $supplier)

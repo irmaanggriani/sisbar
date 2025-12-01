@@ -2,95 +2,148 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\Request;
 use App\Models\Product;
 use App\Models\StockTransaction;
-use App\Models\User;
 use App\Models\Kategori;
-use Illuminate\Http\Request;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class ReportController extends Controller
 {
-
     public function index()
     {
-        return view('admin.report.index');
+        return view('manajer.report.index');
     }
-    // Laporan Stok Barang
+
+    // =============================================================
+    //                  LAPORAN STOK BARANG
+    // =============================================================
     public function stockReport(Request $request)
     {
         $categories = Kategori::all();
-
         $category = $request->category;
-        $date = $request->date; // Menggunakan satu tanggal saja
+        $date = $request->date;
+        $month = $request->month;
 
-        // Query produk untuk perhitungan stok per produk
         $products = Product::query()
-            ->when($category, function ($query, $category) {
-                $query->where('category_id', $category); // Filter kategori
-            })
-            ->with(['kategori'])
-            ->withSum(['stockTransactions as total_incoming' => function ($query) use ($date) {
-                $query->where('type', 'masuk');
-                if ($date) {
-                    $query->whereDate('date', '<=', $date); // Ambil transaksi masuk sampai dengan tanggal yang dipilih
-                }
-            }], 'quantity')
-            ->withSum(['stockTransactions as total_outgoing' => function ($query) use ($date) {
-                $query->where('type', 'keluar');
-                if ($date) {
-                    $query->whereDate('date', '<=', $date); // Ambil transaksi keluar sampai dengan tanggal yang dipilih
-                }
-            }], 'quantity')
+            ->when($category, fn($q) => $q->where('category_id', $category))
+            ->with(['category'])
             ->get();
 
-        // Hitung stok akhir untuk setiap produk
-        $totalStock = 0;
         foreach ($products as $product) {
-            $product->stock_recorded = ($product->total_incoming ?? 0) - ($product->total_outgoing ?? 0);
-            $totalStock += $product->stock_recorded; // Tambahkan stok ke total
+
+            // TRANSAKSI MASUK
+            $incoming = StockTransaction::where('product_id', $product->id)
+                ->where('type', 'Masuk')
+                ->when($date, fn($q) => $q->whereDate('date', $date))
+                ->when(
+                    $month,
+                    fn($q) =>
+                    $q->whereMonth('date', substr($month, 5, 2))
+                        ->whereYear('date', substr($month, 0, 4))
+                )
+                ->sum('quantity');
+
+            // TRANSAKSI KELUAR
+            $outgoing = StockTransaction::where('product_id', $product->id)
+                ->where('type', 'Keluar')
+                ->when($date, fn($q) => $q->whereDate('date', $date))
+                ->when(
+                    $month,
+                    fn($q) =>
+                    $q->whereMonth('date', substr($month, 5, 2))
+                        ->whereYear('date', substr($month, 0, 4))
+                )
+                ->sum('quantity');
+
+            // HITUNG STOCK
+            $product->quantity = $incoming - $outgoing;
         }
 
-        // Kirim data ke view
-        return view('admin.report.stock', compact('products', 'categories', 'category', 'date', 'totalStock'));
+        // Hanya tampilkan produk yang memiliki transaksi jika difilter
+        if ($date || $month) {
+            $products = $products->filter(fn($p) => $p->quantity != 0);
+        }
+
+        return view('manajer.report.stock', compact('products', 'categories'));
     }
 
-    // Laporan Transaksi Barang Masuk dan Keluar
+
+
+    // =============================================================
+    //        LAPORAN TRANSAKSI MASUK & KELUAR (PERBAIKAN PENUH)
+    // =============================================================
     public function transactionReport(Request $request)
     {
-        $type = $request->type;  // Transaction type (masuk or keluar)
-        $category = $request->category; // Category filter
-        $date = $request->date;  // Single date filter
+        $type     = $request->type;
+        $category = $request->category;
+        $date     = $request->date;
+        $month    = $request->month;
 
-        $transactions = StockTransaction::query();
+        $transactions = StockTransaction::with('product');
 
-        // Filter by transaction type if provided
+        // FILTER TYPE
         if ($type) {
+            // Normalisasi agar cocok dengan DB: Masuk / Keluar
+            $type = ucfirst(strtolower($type));
             $transactions->where('type', $type);
         }
 
-        // Filter by category if provided (if category is used in transaction relations)
+        // FILTER CATEGORY
         if ($category) {
-            $transactions->whereHas('product', function ($query) use ($category) {
-                $query->where('category_id', $category);
+            $transactions->whereHas('product', function ($q) use ($category) {
+                $q->where('category_id', $category);
             });
         }
 
-        // Filter by specific date if provided
+        // FILTER DATE
         if ($date) {
             $transactions->whereDate('date', $date);
         }
 
-        // Ambil transaksi yang tidak berstatus Pending atau Ditolak
-        $transactions = $transactions->whereNotIn('status', ['Pending', 'Ditolak'])->get();
+        // FILTER MONTH
+        if ($month) {
+            $transactions->whereMonth('date', substr($month, 5, 2))
+                ->whereYear('date', substr($month, 0, 4));
+        }
 
-        // Passing the transactions, type, category, and date filters to the view
-        return view('admin.report.transaction', compact('transactions', 'type', 'category', 'date'));
+        // TIDAK MENGHAPUS TRANSAKSI MASUK
+        // Jika ingin hanya transaksi valid:
+        // ->whereNotIn('status', ['Pending', 'Ditolak'])
+        $transactions = $transactions->orderBy('date', 'DESC')->get();
+
+        return view('manajer.report.transaction', compact(
+            'transactions',
+            'type',
+            'category',
+            'date',
+            'month'
+        ));
     }
-    // Laporan Aktivitas Pengguna
-    public function userActivityReport(Request $request)
-    {
-        $users = User::withCount('stockTransactions')->get();
 
-        return view('admin.report.user', compact('users'));
+    public function exportPdf(Request $request)
+    {
+        $query = Product::with('category');
+
+        if ($request->category) {
+            $query->where('kategori_id', $request->category);
+        }
+
+        if ($request->date) {
+            $query->whereDate('created_at', $request->date);
+        }
+
+        if ($request->month) {
+            $query->whereMonth('created_at', substr($request->month, 5))
+                ->whereYear('created_at', substr($request->month, 0, 4));
+        }
+
+        $products = $query->get();
+        $categories = Kategori::all();
+
+        $pdf = Pdf::loadView('manajer.report.pdf', compact('products', 'categories'))
+            ->setPaper('a4', 'portrait');
+
+        return $pdf->download('laporan-stok.pdf');
     }
 }

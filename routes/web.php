@@ -4,6 +4,8 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\{
     AuthController,
     AdminController,
+    EmployeeRequestController,
+    ManagerRequestController,
     StaffGudangController,
     ManajerGudangController,
     ProductController,
@@ -16,7 +18,13 @@ use App\Http\Controllers\{
     StockMController,
     StockSController,
     ReportController,
-    ReportMController
+    ReportMController,
+    ReportSController,
+    DirectorDashboardController,
+    KategoriController,
+    PermintaanKaryawanController,
+    TransactionDirekturController,
+    ManajerPermintaanController
 };
 use App\Exports\ProductExport;
 use App\Imports\ProductImport;
@@ -30,8 +38,8 @@ Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
-// Route group for Admin
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:Admin'])->group(function () {
+// Route group for Manajer
+Route::prefix('manajer')->name('manajer.')->middleware(['auth', 'role:Manajer'])->group(function () {
     Route::get('/product/utama', [AdminController::class, 'utama'])->name('product.utama');
     Route::get('/dashboard/index', [AdminController::class, 'dashboard'])->name('dashboard.index');
     Route::get('/product', [AdminController::class, 'indexProduct'])->name('product.index');
@@ -40,14 +48,27 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:Admin'])->grou
     Route::get('/product/{id}/edit', [AdminController::class, 'edit'])->name('product.edit');
     Route::put('/product/{id}', [AdminController::class, 'update'])->name('product.update');
     Route::delete('/product/{id}', [AdminController::class, 'destroy'])->name('product.destroy');
-    Route::get('/product/export', function () {
-        return Excel::download(new ProductExport, 'products.xlsx');
-    })->name('product.export');
+    Route::get('/product/export', [AdminController::class, 'export'])->name('product.export');
+    Route::get('/permintaan', [ManajerPermintaanController::class, 'index'])->name('permintaan.index');
+    Route::post('/permintaan/{id}/setuju', [ManajerPermintaanController::class, 'setuju'])->name('permintaan.setuju');
+    Route::post('/permintaan/{id}/tolak', [ManajerPermintaanController::class, 'tolak'])->name('permintaan.tolak');
+
+
+    // Detail permintaan
+    //Route::get('/permintaan/{id}', [ManajerPermintaanController::class, 'show'])->name('permintaan.show');
+
+    // Setujui
+    //Route::post('/manajer/permintaan/{id}/approve', [ManajerPermintaanController::class, 'approve'])->name('permintaan.approve');
+
+    // Tolak
+    //Route::post('/permintaan/{id}/reject', [ManajerPermintaanController::class, 'reject'])->name('.permintaan.reject');
 
     Route::post('/product/import', function () {
         Excel::import(new ProductImport, request()->file('file'));
         return back()->with('success', 'Data produk berhasil diimpor.');
     })->name('product.import');
+    Route::get('/report/pdf', [ReportController::class, 'exportPdf'])->name('report.pdf');
+    Route::get('/report/pdf1', [StockTransactionController::class, 'exportPdf'])->name('report.pdf1');
 
     Route::get('/product/attribute', [ProductController::class, 'index'])->name('product.attribute.index');
     Route::get('/product/attribute/create', [ProductController::class, 'create'])->name('product.attribute.create');
@@ -61,12 +82,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:Admin'])->grou
     Route::get('/user/create', [UserController::class, 'create'])->name('user.create');
     Route::get('/user/{id}/edit', [UserController::class, 'edit'])->name('user.edit');
     Route::put('/user/{id}/update', [UserController::class, 'update'])->name('user.update');
+    Route::post('/user/store', [UserController::class, 'store'])->name('user.store');
     Route::delete('/user/{id}/destroy', [UserController::class, 'destroy'])->name('user.destroy');
     Route::get('/setting/index', [SettingController::class, 'index'])->name('setting.index');
     Route::get('/report/index', [ReportController::class, 'index'])->name('report.index');
     Route::get('/report/stock', [ReportController::class, 'stockReport'])->name('report.stock');
     Route::get('/report/transaction', [ReportController::class, 'transactionReport'])->name('report.transaction');
-    Route::get('/admin/report/user', [ReportController::class, 'userActivityReport'])->name('report.user');
+    Route::get('/manajer/report/user', [ReportController::class, 'userActivityReport'])->name('report.user');
+    Route::post('/setting/update', [SettingController::class, 'update'])->name('setting.update');
+
 
     // Stock management routes
     Route::prefix('stock')->name('stock.')->group(function () {
@@ -82,21 +106,34 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:Admin'])->grou
 });
 
 // Route group for Manajer Gudang
-Route::prefix('manajergudang')->name('manajergudang.')->middleware(['auth', 'role:Manajer Gudang'])->group(function () {
-    Route::get('/dashboard/index', [ManajerGudangController::class, 'dashboard'])->name('dashboard.index');
+Route::prefix('karyawan')->name('karyawan.')->middleware(['auth', 'role:Karyawan'])->group(function () {
+    Route::get('/dashboard', [ManajerGudangController::class, 'dashboard'])->name('dashboard.index');
+    Route::post('/product/store', [ProductMController::class, 'store'])->name('product.store');
     Route::get('/product/index', [ProductMController::class, 'index'])->name('product.index');
     Route::get('/product/create', [ProductMController::class, 'create'])->name('product.create');
     Route::get('/product/{id}/edit', [ProductMController::class, 'edit'])->name('product.edit');
     Route::put('/product/{id}/update', [ProductMController::class, 'update'])->name('product.update');
-    Route::delete('product/{id}', [ProductMController::class, 'destroy'])->name('product.destroy');
+    Route::delete('/product/{id}', [ProductMController::class, 'destroy'])->name('product.destroy');
     Route::get('/stock/index', [StockMController::class, 'index'])->name('stock.index');
     Route::put('/stock/update-status/{transactionId}', [StockMController::class, 'updateStatus'])->name('stock.updateStatus');
+    Route::get('/permintaan/index', [PermintaanKaryawanController::class, 'index'])->name('permintaan.index');
+    Route::put('/permintaan/{id}/selesai', [PermintaanKaryawanController::class, 'selesai'])->name('permintaan.selesai');
+    Route::get('/permintaan/create/{id}', [ManajerGudangController::class, 'create'])->name('permintaan.create');
+    Route::post('/permintaan/store', [ManajerGudangController::class, 'store'])->name('permintaan.store');
     Route::get('/supplier/index', [ManajerGudangController::class, 'supplier'])->name('supplier.index');
     Route::get('/report/index', [ReportMController::class, 'index'])->name('report.index');
     Route::get('/report/stock', [ReportMController::class, 'stockReport'])->name('report.stock');
     Route::get('/report/transaction', [ReportMController::class, 'transactionReport'])->name('report.transaction');
+    Route::get('/report/pdf', [ReportMController::class, 'exportPdf'])->name('report.pdf');
+    Route::get('/report/pdf1', [ManajerGudangController::class, 'exportPdf'])->name('report.pdf1');
     Route::get('/report/user', [ReportMController::class, 'userActivityReport'])->name('report.user');
     Route::get('/stock/konfirmasi', [StockMController::class, 'daftarTransaksiDikonfirmasi'])->name('manajergudang.stock.konfirmasi');
+    Route::get('/kategori/index', [KategoriController::class, 'index'])->name('kategori.index');
+    Route::get('/kategori/create', [KategoriController::class, 'create'])->name('kategori.create');
+    Route::get('/kategori/{id}/edit', [KategoriController::class, 'edit'])->name('kategori.edit');
+    Route::post('/kategori', [KategoriController::class, 'store'])->name('kategori.store');
+    Route::put('/kategori/{id}/update', [KategoriController::class, 'update'])->name('kategori.update');
+    Route::delete('kategori/{id}', [KategoriController::class, 'destroy'])->name('kategori.destroy');
 
     // Stock management for Manajer Gudang
     Route::prefix('stock')->name('stock.')->group(function () {
@@ -112,25 +149,27 @@ Route::prefix('manajergudang')->name('manajergudang.')->middleware(['auth', 'rol
     });
 });
 
-// Route group for Staff Gudang
-Route::prefix('staffgudang')->name('staffgudang.')->middleware(['auth', 'role:Staff Gudang'])->group(function () {
-    Route::get('/dashboard/index', [StaffGudangController::class, 'dashboard'])->name('dashboard.index');
-    Route::get('/stok/index', [StockSController::class, 'index'])->name('staffgudang.stock.index');
-    Route::post('/stok/confirm/{id}', [StockSController::class, 'confirm'])->name('staffgudang.stock.confirm');
-});
-
 // Product and Supplier Resource Routes
 Route::resource('product', ProductController::class);
-Route::resource('product', ProductMController::class);
 Route::resource('suppliers', SupplierController::class);
-Route::resource('users', UserController::class);
 Route::resource('product.attribut', ProductAttributeController::class);
 
-// General setting route
-Route::post('/settings', [SettingController::class, 'update'])->name('settings.update');
 
-Route::prefix('staffgudang/stock')->middleware(['auth', 'role:Staff Gudang'])->group(function () {
-    Route::get('/stock', [StockSController::class, 'index'])->name('staffgudang.stock.index');
-    Route::put('/stock/{id}/update-status', [StockSController::class, 'updateStatus'])->name('staffgudang.stock.updateStatus');
-    Route::post('/stock/{id}/check', [StockSController::class, 'markAsChecked'])->name('stock.check');
+Route::prefix('direktur')->name('direktur.')->middleware(['auth', 'role:Direktur'])->group(function () {
+    // Dashboard Direktur
+    Route::get('/dashboard', [DirectorDashboardController::class, 'dashboard'])->name('dashboard.index');
+
+    // Laporan
+    Route::get('/report/index', [ReportSController::class, 'index'])->name('report.index');
+    Route::get('/report/stock', [ReportSController::class, 'stockReport'])->name('report.stock');
+    Route::get('/report/transaction', [ReportSController::class, 'transactionReport'])->name('report.transaction');
+    Route::get('/report/pdf', [ReportSController::class, 'exportPdf'])->name('report.pdf');
+    Route::get('/report/pdf1', [TransactionDirekturController::class, 'exportPdf'])->name('report.pdf1');
+});
+
+
+Route::prefix('karyawan')->name('karyawan.')->group(function () {
+    Route::get('request', [EmployeeRequestController::class, 'index'])->name('request.index');
+    Route::get('request/create', [EmployeeRequestController::class, 'create'])->name('request.create');
+    Route::post('request', [EmployeeRequestController::class, 'store'])->name('request.store');
 });

@@ -5,6 +5,7 @@
     <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="{{ asset('images/image.png') }}" type="image/x-con">
     <title>@yield('title', 'Dashboard Manajer Gudang')</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -15,15 +16,15 @@
         aria-label="Sidebar">
         <div class="h-full px-3 pb-4 overflow-y-auto bg-white dark:bg-gray-800">
             <ul class="space-y-2 font-medium">
-                <li>
+                <li class="text-center">
                     <div class="p-1 text-lg font-semibold dark:text-white">
-                        Halaman {{ Auth::user()->role }}
+                        {{ Auth::user()->role }}
                     </div>
                 </li>
                 <li>
                     <hr class="my-2 border-gray-300">
                 </li>
-                <a href="{{ route('manajergudang.dashboard.index') }}"
+                <a href="{{ route('karyawan.dashboard.index') }}"
                     class="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group">
                     <svg class="w-5 h-5 text-gray-500 transition duration-75 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white"
                         aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 22 21">
@@ -36,7 +37,7 @@
                 </a>
                 </li>
                 <li>
-                    <a href="{{ route('manajergudang.product.index') }}"
+                    <a href="{{ route('karyawan.product.index') }}"
                         class="flex items-center p-2 text-white rounded-lg hover:bg-gray-600 focus:outline-none">
                         <svg class="w-5 h-5 text-gray-200 mr-3" aria-hidden="true" fill="currentColor"
                             viewBox="0 0 18 20">
@@ -47,7 +48,7 @@
                     </a>
                 </li>
                 <li>
-                    <a href="{{ route('manajergudang.stock.index') }}"
+                    <a href="{{ route('karyawan.stock.index') }}"
                         class="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group">
                         <svg class="flex-shrink-0 w-5 h-5 text-gray-500 transition duration-75 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white"
                             aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
@@ -59,7 +60,19 @@
                     </a>
                 </li>
                 <li>
-                    <a href="{{ route('manajergudang.supplier.index') }}"
+                    <a href="{{ route('karyawan.permintaan.index') }}"
+                        class="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group">
+                        <svg class="flex-shrink-0 w-5 h-5 text-gray-500 transition duration-75 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white"
+                            aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                        </svg>
+                        <span class="flex-1 ms-3 whitespace-nowrap">Daftar Permintaan</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('karyawan.supplier.index') }}"
                         class="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group">
                         <svg class="flex-shrink-0 w-5 h-5 text-gray-500 transition duration-75 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white"
                             aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 18 16">
@@ -70,7 +83,7 @@
                     </a>
                 </li>
                 <li>
-                    <a href="{{ route('manajergudang.report.index') }}"
+                    <a href="{{ route('karyawan.report.index') }}"
                         class="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group">
                         <svg class="flex-shrink-0 w-5 h-5 text-gray-500 transition duration-75 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white"
                             aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"

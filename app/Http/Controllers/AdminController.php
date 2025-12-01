@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\ProductExport;
 use App\Imports\ProductImport;
+use App\MOdels\PermintaanM;
+use App\MOdels\Permintaan;
+
 
 class AdminController extends Controller
 {
@@ -28,7 +31,7 @@ class AdminController extends Controller
 
     public function utama()
     {
-        return view('admin.product.utama');
+        return view('manajer.product.utama');
     }
 
     // Menampilkan halaman dashboard admin
@@ -65,7 +68,7 @@ class AdminController extends Controller
             $productCounts = collect([]);
         }
 
-        return view('admin.dashboard.index', compact(
+        return view('manajer.dashboard.index', compact(
             'settings',
             'productsCount',
             'transactionsInCount',
@@ -92,22 +95,22 @@ class AdminController extends Controller
 
     public function indexProduct()
     {
-        $products = Product::with(['kategori', 'supplier'])->paginate(3);
+        $products = Product::with(['category', 'supplier'])->paginate(3);
 
         // Format harga
         foreach ($products as $product) {
             $product->formatted_purchase_price = 'Rp' . number_format($product->purchase_price, 0, ',', '.');
             $product->formatted_selling_price = 'Rp' . number_format($product->selling_price, 0, ',', '.');
         }
-    
-        return view('admin.product.index', compact('products'));
+
+        return view('manajer.product.index', compact('products'));
     }
 
     public function create()
     {
         $categories = Kategori::all();
         $suppliers = Supplier::all();
-        return view('admin.product.create', compact('categories', 'suppliers'));
+        return view('manajer.product.create', compact('categories', 'suppliers'));
     }
 
     public function store(Request $request)
@@ -137,13 +140,13 @@ class AdminController extends Controller
             'image' => $imagePath,
         ]);
 
-        return redirect()->route('admin.product.index')->with('success', 'Produk berhasil ditambahkan!');
+        return redirect()->route('manajer.product.index')->with('success', 'Produk berhasil ditambahkan!');
     }
 
     public function show($id)
     {
         $product = Product::findOrFail($id);
-        return view('admin.product.show', compact('product'));
+        return view('manajer.product.show', compact('product'));
     }
 
     public function edit($id)
@@ -151,7 +154,7 @@ class AdminController extends Controller
         $product = Product::findOrFail($id);
         $categories = Kategori::all();
         $suppliers = Supplier::all();
-        return view('admin.product.edit', compact('product', 'categories', 'suppliers'));
+        return view('manajer.product.edit', compact('product', 'categories', 'suppliers'));
     }
 
     public function update(Request $request, $id)
@@ -161,7 +164,7 @@ class AdminController extends Controller
         $validatedData = $request->validate([
             'name' => 'required|string|max:255',
             'sku' => 'required|string|max:255',
-            'category_id' => 'required|exists:kategoris,id',
+            'category_id' => 'required|exists:categories,id',
             'description' => 'required|string',
             'purchase_price' => 'required|numeric',
             'selling_price' => 'required|numeric',
@@ -177,7 +180,7 @@ class AdminController extends Controller
         }
 
         $product->update($validatedData);
-        return redirect()->route('admin.product.index')->with('success', 'Produk berhasil diperbarui.');
+        return redirect()->route('manajer.product.index')->with('success', 'Produk berhasil diperbarui.');
     }
 
     public function destroy($id)
@@ -187,12 +190,12 @@ class AdminController extends Controller
             Storage::disk('public')->delete($product->image);
         }
         $product->delete();
-        return redirect()->route('admin.product.index')->with('success', 'Produk berhasil dihapus.');
+        return redirect()->route('manajer.product.index')->with('success', 'Produk berhasil dihapus.');
     }
 
     public function export()
     {
-        return Excel::download(new ProductExport, 'products.xlsx');
+        return Excel::download(new \App\Exports\ProductExport, 'Daftar Produk.xlsx');
     }
 
     // Fungsi untuk Impor Data
@@ -204,6 +207,7 @@ class AdminController extends Controller
 
         Excel::import(new ProductImport, $request->file('file'));
 
-        return redirect()->route('admin.product.index')->with('success', 'Data produk berhasil diimpor!');
+        return redirect()->route('manajer.product.index')->with('success', 'Data produk berhasil diimpor!');
     }
+
 }
